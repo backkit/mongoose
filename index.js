@@ -24,8 +24,9 @@ class MongooseService {
 
     // only connect if a runnable service is set
     // otherwise it will prevent process from exit
-    if (process.env.ENTRYPOINT) {
-      mongoose.connect(this.connectUrl, this.options);
+    if (process.env.ENTRYPOINT && process.env.ENTRYPOINT.toLowerCase() !== 'test') {
+      this.ready = mongoose.connect(this.connectUrl, this.options);
+      this.ready.catch(() => {});
     }
     this.connection = mongoose.connection;
 
@@ -88,14 +89,20 @@ class MongooseService {
    * @param {Function} _cb
    */
   onReady(_cb) {
-    const addReadyListener = (_cb) => {
+    if (this.connection.readyState === 1) {
+      _cb();
+    } else {
       this.onReadySubscribers.push(_cb);
-    }; 
+    }
   }
 
   /**
    * DI for models
    */
+  async stop() {
+    await this.mongoose.disconnect();
+  }
+
   register() {
     const base = `${this.appdir}/res/mongoose`;
     return require('fs').readdirSync(base).filter(file => file.endsWith('.js')).map(file => `${base}/${file}`);
